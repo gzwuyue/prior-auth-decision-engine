@@ -54,6 +54,11 @@ TRANSCRIPT_SCHEMA = {
 }
 
 
+# The model repeats the whole note verbatim inside the JSON, so the reply is about as long as the document:
+# a 12-page packet is roughly 8,000 tokens. Stay under the SDK's limit for non-streaming requests (~21k).
+TRANSCRIBE_MAX_TOKENS = 16000
+
+
 class ClaudeDocumentReader:
     name = "claude-vision"
 
@@ -69,13 +74,19 @@ class ClaudeDocumentReader:
         pdf_b64 = base64.standard_b64encode(Path(pdf_path).read_bytes()).decode("utf-8")
         response = self.client.messages.create(
             model=self.model,
-            max_tokens=4000,
+            max_tokens=TRANSCRIBE_MAX_TOKENS,
             messages=[{"role": "user", "content": [
                 {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64}},
                 {"type": "text", "text": TRANSCRIBE_PROMPT},
             ]}],
             output_config={"format": {"type": "json_schema", "schema": TRANSCRIPT_SCHEMA}},
         )
+        stop = getattr(response, "stop_reason", None)
+        if stop == "max_tokens":  # a cut-off reply is invalid JSON; say why instead of failing in json.loads
+            raise RuntimeError(f"{Path(pdf_path).name}: the transcription was cut off at {TRANSCRIBE_MAX_TOKENS} tokens. "
+                               "The document is too long to transcribe in one pass.")
+        if stop == "refusal":
+            raise RuntimeError(f"{Path(pdf_path).name}: the model declined to transcribe this document.")
         text = next(b.text for b in response.content if getattr(b, "type", None) == "text")
         data = json.loads(text)
         return Transcript(source_file=str(pdf_path), reader=self.name, **data)

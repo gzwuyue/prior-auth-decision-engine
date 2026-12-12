@@ -56,7 +56,7 @@ def test_route_empty_note_goes_to_manual_intake():
 def test_every_request_has_an_image_only_scan():
     pymupdf = pytest.importorskip("pymupdf")
     scans = sorted(SCANS.glob("*.pdf"))
-    assert len(scans) == 15
+    assert len(scans) == 16  # 15 requests + the long-form PA-4001 packet (data/make_long_case.py)
     with pymupdf.open(scans[0]) as doc:
         assert doc[0].get_text().strip() == ""  # no text layer: OCR is genuinely required
 
@@ -80,6 +80,22 @@ def test_claude_document_reader_sends_pdf_and_parses_transcript():
     assert content[0]["type"] == "document" and content[0]["source"]["media_type"] == "application/pdf"
     assert client.calls[0]["output_config"]["format"]["type"] == "json_schema"
     assert t.cpt_code == "J3490" and t.reader == "claude-vision"
+
+
+def test_claude_document_reader_budgets_for_long_documents_and_reports_cut_off_replies():
+    from pa_engine.intake import TRANSCRIBE_MAX_TOKENS
+
+    assert TRANSCRIBE_MAX_TOKENS >= 16000  # a 12-page packet needs ~8k tokens of verbatim text
+
+    class CutOff(FakeVisionClient):
+        def _create(self, **kwargs):
+            self.calls.append(kwargs)
+            return SimpleNamespace(stop_reason="max_tokens", content=[SimpleNamespace(type="text", text='{"provider": "Cedar')])
+
+    client = CutOff({})
+    with pytest.raises(RuntimeError, match="cut off"):
+        ClaudeDocumentReader(client=client, model="test-model").transcribe(SCANS / "PA-2002.pdf")
+    assert client.calls[0]["max_tokens"] == TRANSCRIBE_MAX_TOKENS
 
 
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract binary not installed")
