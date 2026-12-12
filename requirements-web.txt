@@ -1,0 +1,3 @@
+# Local web front end (adds Flask on top of the core requirements)
+-r requirements.txt
+flask>=3.0

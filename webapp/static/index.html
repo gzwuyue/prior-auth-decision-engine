@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prior Auth Decision Engine</title>
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface-2:#eef1f5; --text:#17212b; --muted:#5a6878; --line:#dde2e9;
+  --accent:#2457c5; --accent-ink:#ffffff; --focus:#2457c5;
+  --ok:#0f7a47; --ok-bg:#e1f4ea; --warn:#8f5600; --warn-bg:#fff0d1; --info:#1d4fb2; --info-bg:#e3ebfb;
+  --bad:#b1342a; --bad-bg:#fce9e6; --na:#566270; --na-bg:#e9edf2;
+  --mark-met:#c4ecd4; --mark-not:#f9d3cd; --paper:#ffffff; --on-solid:#ffffff;
+  --radius:12px; --shadow:0 1px 2px rgba(20,30,45,.06),0 4px 14px rgba(20,30,45,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#10151b; --surface:#18202a; --surface-2:#212b37; --text:#e8edf3; --muted:#98a6b6; --line:#2b3745;
+    --accent:#6b97f0; --accent-ink:#0c1522; --focus:#8fb0f5;
+    --ok:#52d08d; --ok-bg:#12332a; --warn:#f0b34e; --warn-bg:#3a2c10; --info:#8fb0f5; --info-bg:#1a2b4d;
+    --bad:#ff8f84; --bad-bg:#3d1c19; --na:#a3b0bf; --na-bg:#262f3b;
+    --mark-met:#1d5c3f; --mark-not:#6e2c26; --paper:#1c2530; --on-solid:#0c1522;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+.hint{font-size:12.5px;color:var(--muted)}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.logo{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:700;letter-spacing:.5px}
+.brand h1{font-size:16.5px;line-height:1.2}
+.brand p{font-size:12.5px;color:var(--muted)}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:600}
+nav button[aria-current="page"]{background:var(--surface-2);color:var(--text)}
+nav button:hover{color:var(--text)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--na-bg);color:var(--na)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+
+main{max-width:1640px;margin:0 auto;padding:20px 24px 48px}
+main.review{padding:12px 20px 16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+
+/* review workspace */
+#view-review{display:flex;flex-direction:column;gap:12px;height:calc(100vh - var(--hdr,70px) - 28px)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 14px;flex:none}
+.tb-sample{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;flex:1 1 320px}
+.tb-sample select{flex:1 1 220px;min-width:180px;max-width:560px}
+.tb-right{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-left:auto}
+.tb-group{display:flex;align-items:center;gap:8px}
+.tb-group .lbl{font-size:12.5px;font-weight:600;color:var(--muted)}
+.icon{width:32px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:18px;line-height:1;color:var(--muted)}
+.icon:hover{border-color:var(--accent);color:var(--text)}
+select,input[type=text],textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
+.seg button{border:0;background:var(--surface);padding:7px 12px;font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.run{padding:8px 20px;border:0;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-weight:700;white-space:nowrap}
+.run:disabled{opacity:.6;cursor:progress}
+
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.pane{min-height:0;display:flex;flex-direction:column}
+.docpane{overflow:hidden}
+.pane-head{flex:none;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px}
+.pane-head .title{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+.pane-head dl{display:flex;flex-wrap:wrap;gap:2px 18px;margin:2px 0 0;font-size:13px;flex-basis:100%}
+.pane-head dt{color:var(--muted);display:inline}
+.pane-head dd{margin:0 0 0 5px;display:inline;overflow-wrap:anywhere}
+.pane-head .act{margin-left:auto}
+.pane-head .act button,.linkbtn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}
+.pane-head .act button:hover,.linkbtn:hover{border-color:var(--accent)}
+.doctabs{flex:none;display:flex;gap:2px;padding:6px 12px 0;border-bottom:1px solid var(--line)}
+.doctabs button{border:0;background:none;padding:7px 12px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.doctabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.pane-body{flex:1;min-height:0;overflow:auto;padding:18px 22px}
+.pane-body.flush{padding:0;display:flex}
+iframe.pdf{flex:1;width:100%;min-height:420px;border:0;background:#fff}
+.paper{font:16px/1.8 Georgia,"Times New Roman",serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.docfoot{margin-top:18px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+
+/* evidence marks and numbers */
+mark{padding:1px 2px;border-radius:4px;color:inherit;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .15s}
+mark.MET{background:var(--mark-met)}mark.NOT_MET{background:var(--mark-not)}
+mark.active{outline:2px solid var(--focus);outline-offset:1px}
+mark.flash{animation:flash 1.5s ease-out}
+@keyframes flash{0%,35%{box-shadow:0 0 0 6px var(--focus)}100%{box-shadow:0 0 0 0 transparent}}
+sup.n,.num{display:inline-grid;place-items:center;border-radius:999px;background:var(--na);color:var(--on-solid);font:700 10.5px/1 system-ui,sans-serif}
+sup.n{min-width:16px;height:16px;margin-right:3px;position:relative;top:-.45em;padding:0 3px}
+sup.n.MET,.num.MET{background:var(--ok)}sup.n.NOT_MET,.num.NOT_MET{background:var(--bad)}
+.num{min-width:22px;height:22px;font-size:12px;padding:0 4px;flex:none}
+
+/* results */
+.results{overflow:auto;gap:12px;padding-right:2px}
+.results>*{flex:none}
+.empty{padding:26px}
+.empty h2{font-size:18px;margin-bottom:6px}
+.empty p{color:var(--muted);margin-bottom:14px}
+.legend{display:grid;gap:10px}
+.legend div{display:flex;gap:10px;align-items:flex-start}
+.banner{padding:16px 18px;border-left:6px solid var(--na)}
+.banner.ok{border-left-color:var(--ok)}.banner.warn{border-left-color:var(--warn)}.banner.info{border-left-color:var(--info)}.banner.bad{border-left-color:var(--bad)}
+.banner .head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pill{display:inline-block;padding:3px 11px;border-radius:999px;font-weight:700;font-size:13px;background:var(--na-bg);color:var(--na)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.info{background:var(--info-bg);color:var(--info)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.banner .big{font-size:21px;font-weight:750}
+.banner .why{margin-top:4px;color:var(--muted)}
+.banner ul{margin:8px 0 0;padding-left:20px}
+.meta{margin-top:8px;font-size:12.5px;color:var(--muted)}
+.gold{margin-top:8px;display:inline-block}
+.notice{padding:10px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:13.5px;font-weight:600}
+.savedbar{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:13.5px}
+.savedbar button{margin-left:auto}
+.crit{padding:14px 16px;scroll-margin:12px;transition:box-shadow .15s,border-color .15s}
+.crit.active{border-color:var(--focus);box-shadow:0 0 0 2px var(--focus)}
+.crit.flash{animation:flash 1.5s ease-out}
+.crit .h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.crit .txt{margin:6px 0;color:var(--muted);font-size:14px}
+.tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--na-bg);color:var(--na);letter-spacing:.2px}
+blockquote{margin:6px 0 4px;padding:6px 12px;border-left:3px solid var(--line);background:var(--surface-2);border-radius:0 8px 8px 0;font-size:14px}
+.jump{margin-top:2px;border:0;background:none;color:var(--accent);font-weight:600;font-size:13.5px;padding:2px 0}
+.jump:hover{text-decoration:underline}
+.rationale{font-size:13.5px;color:var(--muted);margin-top:6px}
+.noev{font-size:13.5px;color:var(--muted);font-style:italic}
+.warnbox{margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:13px;font-weight:600}
+.error{padding:16px 18px;border-left:6px solid var(--bad)}
+.error pre{white-space:pre-wrap;margin:8px 0 0;font:inherit;font-size:14px}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:2s}mark.flash,.crit.flash{animation:none}}
+
+/* document pane inputs */
+label.f{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+label.f:first-child{margin-top:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cform textarea{min-height:300px;resize:vertical;font:16px/1.7 Georgia,"Times New Roman",serif}
+.drop{display:grid;place-items:center;height:100%;min-height:260px;border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--text)}
+.drop strong{color:var(--text);font-size:16px}
+.placeholder{margin:auto;max-width:360px;text-align:center;color:var(--muted)}
+
+/* history / policies */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface-2)}
+.tablewrap{overflow:auto}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.pol{padding:16px 18px}
+.pol h3{font-size:16px}
+.pol ul{margin:6px 0 12px;padding-left:20px}
+.viewhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.viewhead h2{font-size:18px}
+.link{background:none;border:0;color:var(--accent);padding:0;font-weight:600}
+
+@media (max-width:900px){
+  .top{padding:10px 16px}
+  main,main.review{padding:12px 14px 24px}
+  #view-review{height:auto}
+  .split{display:flex;flex-direction:column}
+  .docpane{overflow:visible}
+  .pane-body{overflow:visible}
+  .results{overflow:visible}
+  iframe.pdf{min-height:520px}
+  .tb-right{margin-left:0}
+}
+</style>
+</head>
+<body>
+<header class="top" id="hdr">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">PA</div>
+    <div><h1>Prior Auth Decision Engine</h1><p>The model reads the chart, rules decide, clinicians own every denial.</p></div>
+  </div>
+  <nav aria-label="Sections">
+    <button data-view="review" aria-current="page">Review</button>
+    <button data-view="history">History</button>
+    <button data-view="policies">Policies</button>
+  </nav>
+  <div class="chips" id="chips" aria-live="polite"></div>
+</header>
+
+<main id="main" class="review">
+  <section id="view-review">
+    <div class="card toolbar">
+      <div class="seg" id="srcSeg" role="group" aria-label="Where the document comes from">
+        <button data-v="sample" aria-pressed="true">Sample case</button>
+        <button data-v="custom" aria-pressed="false">Custom note</button>
+        <button data-v="upload" aria-pressed="false">Fax PDF</button>
+      </div>
+      <div class="tb-sample" id="sampleCtl">
+        <button class="icon" id="prevCase" aria-label="Previous case" title="Previous case">&#8249;</button>
+        <select id="caseSelect" aria-label="Sample case"></select>
+        <button class="icon" id="nextCase" aria-label="Next case" title="Next case">&#8250;</button>
+        <div class="seg" id="sampleMode" role="group" aria-label="Review as" hidden>
+          <button data-v="text" aria-pressed="true">Typed note</button>
+          <button data-v="scan" aria-pressed="false">Faxed scan</button>
+        </div>
+      </div>
+      <div class="tb-right">
+        <div class="tb-group"><span class="lbl">Extractor</span>
+          <div class="seg" id="extractorSeg" role="group" aria-label="Evidence extractor">
+            <button data-v="keyword" aria-pressed="true">Keyword (offline)</button>
+            <button data-v="claude" aria-pressed="false">Claude</button>
+          </div></div>
+        <div class="tb-group" id="readerWrap" hidden><span class="lbl">Fax reader</span>
+          <div class="seg" id="readerSeg" role="group" aria-label="Fax reader">
+            <button data-v="claude" aria-pressed="true">Claude vision</button>
+            <button data-v="tesseract" aria-pressed="false">Tesseract OCR</button>
+          </div></div>
+        <button class="run" id="runBtn">Run review</button>
+      </div>
+    </div>
+
+    <div class="split">
+      <section class="card pane docpane" id="docPane" aria-label="Original document"></section>
+      <section class="pane results" id="resultPane" aria-live="polite" aria-label="Review result"></section>
+    </div>
+  </section>
+
+  <section id="view-history" hidden>
+    <div class="viewhead"><h2>Audit history</h2><button class="link" id="refreshHistory">Refresh</button></div>
+    <div class="card tablewrap"><table>
+      <thead><tr><th>Request</th><th>Policy</th><th>Decision</th><th>Extractor</th><th>Input</th><th>Reviewed</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table></div>
+    <p class="hint" id="historyHint" style="margin-top:8px"></p>
+  </section>
+
+  <section id="view-policies" hidden>
+    <div class="viewhead"><h2>Coverage policies</h2></div>
+    <div class="pgrid" id="policyGrid"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const DEC = {
+  APPROVE: { label: "Approve", cls: "ok", blurb: "All required criteria are met, or an override applies. Safe to automate." },
+  REQUEST_INFO: { label: "Request info", cls: "warn", blurb: "The chart doesn't document everything the policy needs. Ask the provider for the missing items." },
+  PEND_CLINICAL_REVIEW: { label: "Clinician review", cls: "info", blurb: "A required criterion isn't met. A licensed clinician decides. The engine never auto-denies." },
+};
+const ST = { MET: ["Met", "ok"], NOT_MET: ["Not met", "bad"], NOT_DOCUMENTED: ["Not documented", ""] };
+
+const S = {
+  status: null, samples: [], policies: [],
+  source: "sample", sampleId: null, sampleMode: "text", extractor: "keyword", ocr: "claude",
+  custom: { policy: "", member: "", provider: "", note: "" },
+  file: null, fileUrl: null,
+  result: null, error: null, audit: false, busy: false, docTab: "text", activeCrit: null,
+};
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let data = null;
+  try { data = await r.json(); } catch { /* not JSON */ }
+  if (!r.ok) throw new Error((data && data.error) || `Request failed (${r.status})`);
+  return data;
+}
+const postJSON = (p, body) => api(p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } } };
+const pill = (txt, cls) => `<span class="pill ${cls || ""}">${esc(txt)}</span>`;
+const sample = () => S.samples.find(x => x.request_id === S.sampleId);
+const policyName = id => (S.policies.find(p => p.policy_id === id) || {}).service || id;
+
+/* ================= navigation ================= */
+function showView(v) {
+  for (const id of ["review", "history", "policies"]) $("#view-" + id).hidden = id !== v;
+  $("#main").classList.toggle("review", v === "review");
+  $$("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.view === v ? "page" : "false"));
+  if (v === "history") loadHistory();
+  sizeWorkspace();
+}
+$$("nav button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+function sizeWorkspace() { document.documentElement.style.setProperty("--hdr", $("#hdr").offsetHeight + "px"); }
+addEventListener("resize", sizeWorkspace);
+
+/* ================= toolbar ================= */
+function syncSeg(id, v) { $$("#" + id + " button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v)); }
+function bindSeg(id, onPick) {
+  $$("#" + id + " button").forEach(b => b.addEventListener("click", () => { if (!b.disabled) onPick(b.dataset.v); }));
+}
+function usesScan() { return S.source === "upload" || (S.source === "sample" && S.sampleMode === "scan"); }
+
+function syncToolbar() {
+  syncSeg("srcSeg", S.source); syncSeg("sampleMode", S.sampleMode);
+  syncSeg("extractorSeg", S.extractor); syncSeg("readerSeg", S.ocr);
+  $("#sampleCtl").style.visibility = S.source === "sample" ? "visible" : "hidden";
+  const sm = sample();
+  $("#sampleMode").hidden = !(S.source === "sample" && sm && sm.has_scan);
+  $("#readerWrap").hidden = !usesScan();
+  $("#caseSelect").value = S.sampleId || "";
+}
+function onInputsChanged() { resetResult(false); syncToolbar(); renderAll(); }
+
+bindSeg("srcSeg", v => { S.source = v; onInputsChanged(); });
+bindSeg("sampleMode", v => { S.sampleMode = v; onInputsChanged(); });
+bindSeg("extractorSeg", v => { S.extractor = v; store.set("pa.extractor", v); syncToolbar(); });
+bindSeg("readerSeg", v => { S.ocr = v; store.set("pa.ocr", v); syncToolbar(); });
+$("#caseSelect").addEventListener("change", e => setSample(e.target.value));
+$("#prevCase").addEventListener("click", () => stepSample(-1));
+$("#nextCase").addEventListener("click", () => stepSample(1));
+function stepSample(d) {
+  const i = S.samples.findIndex(x => x.request_id === S.sampleId);
+  const n = S.samples.length; if (!n) return;
+  setSample(S.samples[(i + d + n) % n].request_id);
+}
+function setSample(id) {
+  S.sampleId = id;
+  const sm = sample();
+  if (!(sm && sm.has_scan)) S.sampleMode = "text";
+  onInputsChanged();
+}
+
+function renderChips() {
+  const s = S.status;
+  const chip = (txt, cls, title) => `<span class="chip ${cls}" title="${esc(title)}">${esc(txt)}</span>`;
+  $("#chips").innerHTML =
+    chip(s.claude ? "Claude ready" : "Claude: no API key", s.claude ? "ok" : "warn",
+      s.claude ? `Model: ${s.model}` : "Set ANTHROPIC_API_KEY (environment or .env) and restart the app to enable Claude.") +
+    chip(s.tesseract ? "Tesseract ready" : "Tesseract not installed", s.tesseract ? "ok" : "", "Optional offline OCR for faxed PDFs.");
+  for (const b of [$('#extractorSeg [data-v="claude"]'), $('#readerSeg [data-v="claude"]')]) { b.disabled = !s.claude; b.title = s.claude ? "" : "Needs ANTHROPIC_API_KEY"; }
+  const t = $('#readerSeg [data-v="tesseract"]');
+  t.disabled = !s.tesseract; t.title = s.tesseract ? "" : "Install Tesseract and requirements-ocr.txt";
+  const savedE = store.get("pa.extractor"), savedO = store.get("pa.ocr");
+  S.extractor = s.claude && (savedE === "claude" || savedE === null) ? "claude" : "keyword";
+  S.ocr = savedO === "tesseract" && s.tesseract ? "tesseract" : (s.claude ? "claude" : (s.tesseract ? "tesseract" : "claude"));
+}
+
+/* ================= state helpers ================= */
+function resetResult(render = true) {
+  S.result = null; S.error = null; S.audit = false; S.activeCrit = null; S.docTab = "text";
+  if (render) renderAll();
+}
+function pdfUrl() {
+  const r = S.result;
+  if (r && S.audit) {
+    const id = r.request && r.request.request_id, sm = S.samples.find(x => x.request_id === id);
+    return r.transcript && sm && sm.has_scan ? `/api/scan/${encodeURIComponent(id)}.pdf` : null;
+  }
+  if (S.source === "upload") return S.fileUrl;
+  if (S.source === "sample" && S.sampleMode === "scan" && S.sampleId) return `/api/scan/${encodeURIComponent(S.sampleId)}.pdf`;
+  return null;
+}
+
+/* ================= document pane ================= */
+function buildHighlights(note, assessments) {
+  const ranges = [];
+  assessments.forEach((a, i) => {
+    if (!a.evidence_quote || a.grounded === false) return;
+    const words = a.evidence_quote.trim().split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (!words.length) return;
+    const m = new RegExp(words.join("\\s+"), "i").exec(note);
+    if (m) ranges.push({ s: m.index, e: m.index + m[0].length, id: a.criterion_id, n: i + 1, st: a.status });
+  });
+  const cuts = [...new Set([0, note.length, ...ranges.flatMap(r => [r.s, r.e])])].sort((x, y) => x - y);
+  let html = "";
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const s = cuts[i], e = cuts[i + 1];
+    const text = esc(note.slice(s, e));
+    const cover = ranges.filter(r => r.s <= s && r.e >= e);
+    if (!cover.length) { html += text; continue; }
+    const sups = cover.filter(r => r.s === s).map(r => `<sup class="n ${esc(r.st)}">${r.n}</sup>`).join("");
+    const prim = cover.find(r => r.st === "NOT_MET") || cover[0];
+    html += `<mark class="${esc(prim.st)}" data-crits="${cover.map(r => esc(r.id)).join(" ")}" tabindex="0" role="button" aria-label="Evidence for ${esc(cover.map(r => r.id).join(", "))}. Jump to criterion.">${sups}${text}</mark>`;
+  }
+  return { html, found: new Set(ranges.map(r => r.id)) };
+}
+
+function docHead(title, tags, fields, action) {
+  const dl = fields.filter(f => f[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  return `<div class="pane-head"><div class="title">${esc(title)}${tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+    ${action ? `<div class="act">${action}</div>` : ""}${dl ? `<dl>${dl}</dl>` : ""}</div>`;
+}
+function docTabs(hasPdf) {
+  if (!hasPdf) return "";
+  const t = (id, label) => `<button role="tab" data-act="tab" data-tab="${id}" aria-selected="${S.docTab === id}">${label}</button>`;
+  return `<div class="doctabs" role="tablist" aria-label="Document view">${t("text", "Transcript with evidence")}${t("pdf", "Original fax (PDF)")}</div>`;
+}
+const pdfFrame = url => `<div class="pane-body flush"><iframe class="pdf" src="${esc(url)}" title="Original fax PDF"></iframe></div>`;
+
+function renderDoc() {
+  const pane = $("#docPane"), r = S.result, pdf = pdfUrl();
+  let html = "";
+  if (r && r.manual_intake) {
+    const t = r.transcript || {};
+    html = docHead("Manual intake", ["fax"], [["Provider", t.provider], ["Member", t.member_id], ["CPT/HCPCS", t.cpt_code], ["Read by", t.reader]]) +
+      docTabs(!!pdf) +
+      (S.docTab === "pdf" && pdf ? pdfFrame(pdf) :
+        `<div class="pane-body"><div class="paper">${esc(t.clinical_note || "(no clinical note text was found)")}</div></div>`);
+  } else if (r) {
+    const req = r.request, t = r.transcript;
+    const action = S.source === "custom" && !S.audit ? '<button data-act="edit">Edit note</button>' : "";
+    const fields = [["Provider", req.provider], ["Member", req.member_id], ["Policy", r.policy.service]];
+    if (t) fields.push(["CPT/HCPCS", t.cpt_code], ["Read by", t.reader]);
+    const showPdf = S.docTab === "pdf" && pdf && t;
+    const hl = buildHighlights(req.clinical_note || "", r.determination.assessments);
+    html = docHead(req.request_id, t ? ["fax"] : [], fields, action) + docTabs(!!(pdf && t)) +
+      (showPdf ? pdfFrame(pdf) : `<div class="pane-body"><div class="paper" id="paper">${hl.html}</div>
+        <div class="docfoot">${t ? "Text read from the fax. " : ""}Numbered highlights are the evidence the engine cited (green = met, red = not met). Click one to jump to its criterion.</div></div>`);
+  } else if (S.source === "custom") {
+    const c = S.custom;
+    html = docHead("Custom note", [], [], "") + `<div class="pane-body cform">
+      <label class="f" for="cPolicy">Coverage policy</label>
+      <select id="cPolicy">${S.policies.map(p => `<option value="${esc(p.policy_id)}"${p.policy_id === c.policy ? " selected" : ""}>${esc(p.service)}</option>`).join("")}</select>
+      <div class="row2"><div><label class="f" for="cMember">Member ID (optional)</label><input type="text" id="cMember" autocomplete="off" value="${esc(c.member)}"></div>
+      <div><label class="f" for="cProvider">Provider (optional)</label><input type="text" id="cProvider" autocomplete="off" value="${esc(c.provider)}"></div></div>
+      <label class="f" for="cNote">Clinical note</label>
+      <textarea id="cNote" placeholder="Paste the clinical note here. Use synthetic or de-identified text only.">${esc(c.note)}</textarea>
+      <p class="hint" style="margin-top:6px">Press Ctrl+Enter to run the review.</p></div>`;
+  } else if (S.source === "upload") {
+    html = S.file
+      ? docHead(S.file.name, ["fax"], [["Size", (S.file.size / 1024).toFixed(0) + " KB"]], '<button data-act="pickfile">Choose a different file</button>') + pdfFrame(S.fileUrl)
+      : `<div class="pane-body"><label class="drop" id="drop" for="fileInput"><div><strong>Choose a faxed PDF</strong> or drop it here<br>
+          <span class="hint">Scanned or image-only PDFs, up to 15 MB. The CPT/HCPCS code on the fax picks the policy.</span></div></label></div>`;
+    html += '<input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>';
+  } else {
+    const sm = sample();
+    if (!sm) html = '<div class="pane-body"><div class="placeholder">No sample cases found.</div></div>';
+    else if (S.sampleMode === "scan" && pdf) {
+      html = docHead(sm.request_id, ["fax"], [["Policy", policyName(sm.policy_id)]]) + pdfFrame(pdf);
+    } else {
+      html = docHead(sm.request_id, sm.real_note ? ["real note"] : [], [["Provider", sm.provider], ["Member", sm.member_id], ["Policy", policyName(sm.policy_id)]]) +
+        `<div class="pane-body"><div class="paper">${esc(sm.clinical_note)}</div></div>`;
+    }
+  }
+  pane.innerHTML = html;
+  applyActive();
+}
+
+/* delegated events for the document pane */
+const docPane = $("#docPane");
+docPane.addEventListener("click", e => {
+  const act = e.target.closest("[data-act]");
+  if (act) {
+    const a = act.dataset.act;
+    if (a === "tab") { S.docTab = act.dataset.tab; renderDoc(); }
+    else if (a === "edit") { resetResult(true); }
+    else if (a === "pickfile") { S.file = null; revokeFile(); resetResult(true); }
+    return;
+  }
+  const m = e.target.closest("mark");
+  if (m) onMark(m);
+});
+docPane.addEventListener("keydown", e => {
+  const m = e.target.closest && e.target.closest("mark");
+  if (m && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onMark(m); }
+  if (e.target.id === "cNote" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); }
+});
+docPane.addEventListener("input", e => {
+  const id = e.target.id, c = S.custom;
+  if (id === "cNote") c.note = e.target.value; else if (id === "cMember") c.member = e.target.value;
+  else if (id === "cProvider") c.provider = e.target.value;
+});
+docPane.addEventListener("change", e => {
+  if (e.target.id === "cPolicy") S.custom.policy = e.target.value;
+  if (e.target.id === "fileInput") setFile(e.target.files[0]);
+});
+["dragenter", "dragover"].forEach(ev => docPane.addEventListener(ev, e => { const d = e.target.closest(".drop"); if (d) { e.preventDefault(); d.classList.add("over"); } }));
+["dragleave", "drop"].forEach(ev => docPane.addEventListener(ev, e => { const d = e.target.closest(".drop"); if (d) { e.preventDefault(); d.classList.remove("over"); if (ev === "drop" && e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); } }));
+
+function revokeFile() { if (S.fileUrl) { URL.revokeObjectURL(S.fileUrl); S.fileUrl = null; } }
+function setFile(f) {
+  if (!f) return;
+  revokeFile();
+  S.file = f; S.fileUrl = URL.createObjectURL(f);
+  resetResult(false); syncToolbar(); renderAll();
+}
+
+/* ================= evidence <-> criterion links ================= */
+const critsOf = m => (m.dataset.crits || "").split(" ").filter(Boolean);
+const marksFor = id => $$("#docPane mark").filter(m => critsOf(m).includes(id));
+function flash(el) { if (!el || reduceMotion()) return; el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }
+function scrollTo(el, block = "center") { el.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block }); }
+
+function applyActive() {
+  const id = S.activeCrit;
+  $$("#docPane mark").forEach(m => m.classList.toggle("active", !!id && critsOf(m).includes(id)));
+  $$("#resultPane .crit").forEach(c => c.classList.toggle("active", !!id && c.dataset.id === id));
+}
+function jumpToEvidence(id) {
+  S.activeCrit = id;
+  if (S.docTab !== "text") { S.docTab = "text"; renderDoc(); }
+  applyActive();
+  const ms = marksFor(id);
+  if (ms.length) { scrollTo(ms[0]); ms.forEach(flash); }
+}
+function jumpToCriterion(id) {
+  S.activeCrit = id; applyActive();
+  const c = $$("#resultPane .crit").find(x => x.dataset.id === id);
+  if (c) { scrollTo(c, "nearest"); flash(c); c.focus({ preventScroll: true }); }
+}
+function onMark(m) {
+  const ids = critsOf(m);
+  const next = ids[(ids.indexOf(S.activeCrit) + 1) % ids.length];  // repeated clicks cycle through overlapping criteria
+  jumpToCriterion(next);
+  marksFor(next).forEach(flash);
+}
+$("#resultPane").addEventListener("click", e => {
+  const j = e.target.closest("[data-jump]"); if (j) return jumpToEvidence(j.dataset.jump);
+  const act = e.target.closest("[data-act]");
+  if (act && act.dataset.act === "closesaved") resetResult(true);
+});
+
+/* ================= run ================= */
+function setBusy(b, label) {
+  S.busy = b;
+  const btn = $("#runBtn"); btn.disabled = b;
+  btn.innerHTML = b ? `<span class="spinner"></span>${esc(label || "Reviewing...")}` : "Run review";
+  renderResults();
+}
+async function run() {
+  if (S.busy) return;
+  const viaScan = usesScan();
+  S.error = null; S.activeCrit = null;
+  setBusy(true, viaScan ? "Reading fax..." : (S.extractor === "claude" ? "Asking Claude..." : "Reviewing..."));
+  try {
+    let data;
+    if (S.source === "custom") {
+      data = await postJSON("/api/review", { policy_id: S.custom.policy, clinical_note: S.custom.note,
+        member_id: S.custom.member, provider: S.custom.provider, extractor: S.extractor });
+    } else if (viaScan) {
+      const fd = new FormData();
+      fd.append("extractor", S.extractor); fd.append("ocr", S.ocr);
+      if (S.source === "upload") { if (!S.file) throw new Error("Choose a fax PDF first."); fd.append("file", S.file); }
+      else fd.append("scan_id", S.sampleId);
+      data = await api("/api/review-scan", { method: "POST", body: fd });
+    } else {
+      if (!S.sampleId) throw new Error("Pick a sample case first.");
+      data = await postJSON("/api/review", { request_id: S.sampleId, extractor: S.extractor });
+    }
+    S.result = data; S.audit = false; S.docTab = "text";
+  } catch (e) { S.result = null; S.error = e.message; }
+  S.busy = false;
+  const btn = $("#runBtn"); btn.disabled = false; btn.textContent = "Run review";
+  renderAll();
+  if (S.result && !S.result.manual_intake && matchMedia("(max-width:900px)").matches) $("#resultPane").scrollIntoView({ behavior: "smooth" });
+}
+$("#runBtn").addEventListener("click", run);
+
+/* ================= results pane ================= */
+function goldBlock(g) {
+  if (!g) return "";
+  if (g.unsafe_approval) return `<div class="gold">${pill("Unsafe approval", "bad")} <span class="hint">Gold label says ${esc(DEC[g.decision]?.label || g.decision)}</span></div>`;
+  if (g.match) return `<div class="gold">${pill("Matches gold decision", "ok")}</div>`;
+  return `<div class="gold">${pill("Differs from gold", "warn")} <span class="hint">Gold label: ${esc(DEC[g.decision]?.label || g.decision)}</span></div>`;
+}
+
+function renderResults() {
+  const pane = $("#resultPane"), d = S.result;
+  if (S.busy) { pane.innerHTML = `<div class="card empty"><h2><span class="spinner"></span>Working...</h2><p>${usesScan() ? "Reading the fax, routing it to a policy, then extracting evidence." : "Extracting evidence and applying the decision rules."}</p></div>`; return; }
+  if (S.error) { pane.innerHTML = `<div class="card error"><strong>That didn't work</strong><pre>${esc(S.error)}</pre></div>`; return; }
+  if (!d) {
+    pane.innerHTML = `<div class="card empty"><h2>Review result</h2>
+      <p>Choose a case, then press <strong>Run review</strong>. The document stays on the left with the cited evidence highlighted, and each criterion here links back to its evidence.</p>
+      <div class="legend">
+        <div>${pill("Approve", "ok")}<span>All required criteria are met, or a red-flag override applies.</span></div>
+        <div>${pill("Request info", "warn")}<span>Something the policy needs isn't documented, so the provider is asked.</span></div>
+        <div>${pill("Clinician review", "info")}<span>A criterion is clearly not met, so a licensed clinician makes the call. The engine never denies on its own.</span></div>
+      </div></div>`;
+    return;
+  }
+  const saved = S.audit ? `<div class="card savedbar">${pill("Saved audit record")}<span class="hint">Opened from History.</span><button class="linkbtn" data-act="closesaved">Close</button></div>` : "";
+  if (d.manual_intake) {
+    pane.innerHTML = saved + `<div class="card banner warn"><div class="head"><span class="big">Manual intake</span></div>
+      <p class="why">The fax could not be routed to a policy automatically, so a person at intake needs to handle it. The engine does not guess.</p>
+      <ul><li>${esc(d.reason)}</li></ul></div>`;
+    return;
+  }
+  const det = d.determination, dec = DEC[det.decision] || { label: det.decision, cls: "", blurb: "" };
+  const when = d.reviewed_at ? `Reviewed ${new Date(d.reviewed_at).toLocaleString()}` : (d.elapsed_ms != null ? `${(d.elapsed_ms / 1000).toFixed(1)}s` : "");
+  const meta = [d.request.request_id, d.policy.service, `${det.extractor}${det.model ? " (" + det.model + ")" : ""}`, when].filter(Boolean);
+  const hl = buildHighlights(d.request.clinical_note || "", det.assessments);
+  const banner = `<div class="card banner ${d.gold && d.gold.unsafe_approval ? "bad" : dec.cls}">
+      <div class="head"><span class="big">${esc(dec.label)}</span></div>
+      <p class="why">${esc(dec.blurb)}</p>
+      <ul>${(det.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+      ${goldBlock(d.gold)}<div class="meta">${meta.map(esc).join(" · ")}</div></div>`;
+  const notice = d.transcript && d.transcript.routing_note ? `<div class="notice">${esc(d.transcript.routing_note)}</div>` : "";
+  const crit = det.assessments.map((a, i) => {
+    const [lbl, cls] = ST[a.status] || [a.status, ""];
+    const gold = a.gold == null ? "" : (a.gold_match ? pill("matches gold", "ok") : pill(`gold: ${(ST[a.gold] || [a.gold])[0]}`, "warn"));
+    let ev = "";
+    if (a.grounded === false) ev = '<div class="warnbox">The quoted evidence was not found in the document, so this was downgraded to Not documented.</div>';
+    else if (a.evidence_quote) {
+      ev = `<blockquote>&ldquo;${esc(a.evidence_quote)}&rdquo;</blockquote>` +
+        (hl.found.has(a.criterion_id) ? `<button class="jump" data-jump="${esc(a.criterion_id)}">Show in document &#8592;</button>` : '<p class="hint">Could not locate this passage in the text.</p>');
+    } else ev = '<p class="noev">No evidence cited, so nothing is highlighted.</p>';
+    return `<article class="card crit" tabindex="-1" data-id="${esc(a.criterion_id)}">
+      <div class="h"><span class="num ${esc(a.status)}">${i + 1}</span><strong class="mono">${esc(a.criterion_id)}</strong>
+        <span class="tag">${a.kind === "override" ? "override" : "required"}</span>${pill(lbl, cls)}${gold}</div>
+      <p class="txt">${esc(a.text)}</p>${ev}${a.rationale ? `<p class="rationale">${esc(a.rationale)}</p>` : ""}</article>`;
+  }).join("");
+  pane.innerHTML = saved + banner + notice + crit + `<p class="hint" style="padding:0 4px 8px">Policy logic: ${esc(d.policy.logic)}</p>`;
+  applyActive();
+}
+
+function renderAll() { renderDoc(); renderResults(); }
+
+/* ================= history ================= */
+async function loadHistory() {
+  try {
+    const items = await api("/api/audit");
+    $("#historyBody").innerHTML = items.length ? items.map(x => {
+      const d = DEC[x.decision] || { label: x.decision || "?", cls: "" };
+      return `<tr tabindex="0" data-id="${esc(x.request_id)}"><td><strong>${esc(x.request_id)}</strong></td><td class="mono">${esc(x.policy_id)}</td>
+        <td>${pill(d.label, d.cls)}</td><td>${esc(x.extractor || "")}${x.model ? ` <span class="hint">${esc(x.model)}</span>` : ""}</td>
+        <td>${x.scan ? "Fax" : "Text"}</td><td>${x.reviewed_at ? esc(new Date(x.reviewed_at).toLocaleString()) : ""}</td></tr>`;
+    }).join("") : '<tr><td colspan="6" class="hint">No reviews yet. Run one and it will appear here.</td></tr>';
+    $("#historyHint").textContent = "Click a row to reopen it. Records are the same JSON files the CLI writes to the audit folder.";
+    $$("#historyBody tr[data-id]").forEach(tr => {
+      const open = () => openAudit(tr.dataset.id);
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+    });
+  } catch (e) { $("#historyBody").innerHTML = `<tr><td colspan="6">${esc(e.message)}</td></tr>`; }
+}
+$("#refreshHistory").addEventListener("click", loadHistory);
+async function openAudit(id) {
+  showView("review");
+  try {
+    const d = await api("/api/audit/" + encodeURIComponent(id));
+    S.result = d; S.audit = true; S.error = null; S.docTab = "text"; S.activeCrit = null;
+  } catch (e) { S.result = null; S.error = e.message; }
+  renderAll();
+}
+
+/* ================= policies ================= */
+function renderPolicies() {
+  $("#policyGrid").innerHTML = S.policies.map(p => `
+    <div class="card pol">
+      <h3>${esc(p.service)}</h3>
+      <p class="hint"><span class="mono">${esc(p.policy_id)}</span> · CPT/HCPCS ${p.cpt_codes.map(esc).join(", ")}</p>
+      <p style="margin-top:8px"><strong>Required</strong></p>
+      <ul>${p.required.map(c => `<li><span class="mono">${esc(c.id)}</span>: ${esc(c.text)}</li>`).join("")}</ul>
+      ${p.override_any.length ? `<p><strong>Override (any one approves)</strong></p><ul>${p.override_any.map(c => `<li><span class="mono">${esc(c.id)}</span>: ${esc(c.text)}</li>`).join("")}</ul>` : ""}
+      <p class="hint">${esc(p.logic)}</p>
+    </div>`).join("");
+}
+
+/* ================= boot ================= */
+(async function init() {
+  sizeWorkspace();
+  try {
+    const [status, policies, samples] = await Promise.all([api("/api/status"), api("/api/policies"), api("/api/samples")]);
+    S.status = status; S.policies = policies; S.samples = samples;
+    S.custom.policy = policies[0] ? policies[0].policy_id : "";
+    S.sampleId = samples[0] ? samples[0].request_id : null;
+    const pol = Object.fromEntries(policies.map(p => [p.policy_id, p.service]));
+    const opt = x => `<option value="${esc(x.request_id)}">${esc(x.request_id)} · ${esc(pol[x.policy_id] || x.policy_id)}${x.has_scan ? " · fax" : ""}</option>`;
+    $("#caseSelect").innerHTML =
+      `<optgroup label="Synthetic cases">${samples.filter(x => !x.real_note).map(opt).join("")}</optgroup>` +
+      `<optgroup label="Real notes (MTSamples)">${samples.filter(x => x.real_note).map(opt).join("")}</optgroup>`;
+    renderPolicies(); renderChips(); syncToolbar(); renderAll(); sizeWorkspace();
+  } catch (e) { S.error = "Could not load the engine data: " + e.message; renderAll(); }
+})();
+</script>
+</body>
+</html>
