@@ -290,7 +290,11 @@ def main() -> None:
 
     policies = {p["policy_id"]: p for p in _json.loads((HERE / "policies.json").read_text())["policies"]}
     OUT.mkdir(exist_ok=True)
-    (OUT / "requests.jsonl").write_text(json.dumps(REQUEST) + "\n", encoding="utf-8")
+    # Keep any other long cases (for example PA-5001) that share this file.
+    path = OUT / "requests.jsonl"
+    others = [ln for ln in (path.read_text(encoding="utf-8").splitlines() if path.exists() else [])
+              if ln.strip() and json.loads(ln)["request_id"] != REQUEST["request_id"]]
+    path.write_text("\n".join([json.dumps(REQUEST)] + others) + "\n", encoding="utf-8")
     pages = render(REQUEST, policies[REQUEST["policy_id"]])
     path = OUT / "PA-4001.pdf"
     pages[0].save(path, "PDF", resolution=DPI, save_all=True, append_images=pages[1:])

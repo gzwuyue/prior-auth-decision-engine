@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .decision import decide
+from .decision import decide, trace_policy
 from .extractors import Extractor
 from .data import cpt_index
 from .models import Determination, PARequest, Policy
@@ -38,6 +38,8 @@ class PriorAuthEngine:
             assessments=assessments,
             extractor=self.extractor.name,
             model=getattr(self.extractor, "model", None),
+            trace=trace_policy(policy, assessments),
+            retrieval=getattr(self.extractor, "last_retrieval", None),
         )
         if self.audit_dir:
             self._write_audit(det, transcript)

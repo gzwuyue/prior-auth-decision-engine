@@ -60,12 +60,13 @@ main.review{padding:12px 20px 16px}
 .tb-sample{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;flex:1 1 320px}
 .tb-sample select{flex:1 1 220px;min-width:180px;max-width:560px}
 .tb-right{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-left:auto}
-.tb-group{display:flex;align-items:center;gap:8px}
+.tb-group{display:flex;align-items:center;gap:8px;max-width:100%}
 .tb-group .lbl{font-size:12.5px;font-weight:600;color:var(--muted)}
 .icon{width:32px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:18px;line-height:1;color:var(--muted)}
 .icon:hover{border-color:var(--accent);color:var(--text)}
 select,input[type=text],textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
+@media (max-width:900px){.tb-group{flex-wrap:wrap}.tb-group .seg{flex-wrap:wrap;flex:0 1 auto;max-width:100%}.seg button+button{border-left:0;border-top:0}}
 .seg button{border:0;background:var(--surface);padding:7px 12px;font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -178,6 +179,18 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface-2)}
   iframe.pdf{min-height:520px}
   .tb-right{margin-left:0}
 }
+.pgbreak{display:block;margin:18px 0 8px;padding:3px 10px;border-radius:6px;background:var(--surface-2);color:var(--muted);font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;user-select:none}
+.pgbreak.flash{animation:flash 1.5s ease-out}
+.pagerow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.chipbtn{font:600 12px/1.2 system-ui,sans-serif;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg,inherit);cursor:pointer}
+.chipbtn:hover{border-color:var(--focus)}.chipbtn.gold{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}.chipbtn.static{cursor:default}
+.chips2{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+details.retrieved{flex-basis:100%;margin-top:2px}details.retrieved summary{cursor:pointer;color:var(--muted);font-size:13px}
+.trace ul,.tree{list-style:none;margin:4px 0 0 4px;padding-left:14px;border-left:2px solid var(--line)}
+.trace>ul,.tree{border-left:0;padding-left:0;margin-left:0}
+.trace li,.tree li{margin:5px 0}.trace summary,.tree summary{cursor:pointer}
+.trace,.rag{padding:14px 16px}
+.trace h3,.rag h3{margin:0 0 4px;font-size:15px}.rag p{margin:4px 0}
 </style>
 </head>
 <body>
@@ -216,10 +229,13 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface-2)}
           <div class="seg" id="extractorSeg" role="group" aria-label="Evidence extractor">
             <button data-v="keyword" aria-pressed="true">Keyword (offline)</button>
             <button data-v="claude" aria-pressed="false">Claude</button>
+            <button data-v="rag-keyword" aria-pressed="false" title="Retrieve the relevant passages first (long charts), then match keywords">Keyword + RAG</button>
+            <button data-v="rag-claude" aria-pressed="false" title="Retrieve the relevant passages and policy sections first (long charts), then ask Claude">Claude + RAG</button>
           </div></div>
         <div class="tb-group" id="readerWrap" hidden><span class="lbl">Fax reader</span>
           <div class="seg" id="readerSeg" role="group" aria-label="Fax reader">
-            <button data-v="claude" aria-pressed="true">Claude vision</button>
+            <button data-v="auto" aria-pressed="true" title="Text-layer PDFs are read directly; scanned PDFs go to Claude vision">Auto</button>
+            <button data-v="claude" aria-pressed="false">Claude vision</button>
             <button data-v="tesseract" aria-pressed="false">Tesseract OCR</button>
           </div></div>
         <button class="run" id="runBtn">Run review</button>
@@ -263,7 +279,7 @@ const ST = { MET: ["Met", "ok"], NOT_MET: ["Not met", "bad"], NOT_DOCUMENTED: ["
 
 const S = {
   status: null, samples: [], policies: [],
-  source: "sample", sampleId: null, sampleMode: "text", extractor: "keyword", ocr: "claude",
+  source: "sample", sampleId: null, sampleMode: "text", extractor: "keyword", ocr: "auto",
   custom: { policy: "", member: "", provider: "", note: "" },
   file: null, fileUrl: null,
   result: null, error: null, audit: false, busy: false, docTab: "text", activeCrit: null,
@@ -338,12 +354,15 @@ function renderChips() {
     chip(s.claude ? "Claude ready" : "Claude: no API key", s.claude ? "ok" : "warn",
       s.claude ? `Model: ${s.model}` : "Set ANTHROPIC_API_KEY (environment or .env) and restart the app to enable Claude.") +
     chip(s.tesseract ? "Tesseract ready" : "Tesseract not installed", s.tesseract ? "ok" : "", "Optional offline OCR for faxed PDFs.");
-  for (const b of [$('#extractorSeg [data-v="claude"]'), $('#readerSeg [data-v="claude"]')]) { b.disabled = !s.claude; b.title = s.claude ? "" : "Needs ANTHROPIC_API_KEY"; }
+  for (const b of [$('#extractorSeg [data-v="claude"]'), $('#extractorSeg [data-v="rag-claude"]'), $('#readerSeg [data-v="claude"]')]) { b.disabled = !s.claude; b.title = s.claude ? "" : "Needs ANTHROPIC_API_KEY"; }
+  for (const v of ["rag-keyword", "rag-claude"]) { const b = $(`#extractorSeg [data-v="${v}"]`); if (!s.rag) { b.disabled = true; b.title = "Needs numpy: pip install -r requirements-rag.txt"; } else if (v === "rag-keyword") b.title += s.semantic ? " (semantic embeddings)" : " (offline lexical embeddings; install sentence-transformers for semantic)"; }
   const t = $('#readerSeg [data-v="tesseract"]');
   t.disabled = !s.tesseract; t.title = s.tesseract ? "" : "Install Tesseract and requirements-ocr.txt";
   const savedE = store.get("pa.extractor"), savedO = store.get("pa.ocr");
   S.extractor = s.claude && (savedE === "claude" || savedE === null) ? "claude" : "keyword";
-  S.ocr = savedO === "tesseract" && s.tesseract ? "tesseract" : (s.claude ? "claude" : (s.tesseract ? "tesseract" : "claude"));
+  if (savedE === "rag-keyword" && s.rag) S.extractor = savedE;
+  if (savedE === "rag-claude" && s.rag && s.claude) S.extractor = savedE;
+  S.ocr = savedO === "tesseract" && s.tesseract ? "tesseract" : (savedO === "claude" && s.claude ? "claude" : "auto");
 }
 
 /* ================= state helpers ================= */
@@ -363,14 +382,27 @@ function pdfUrl() {
 }
 
 /* ================= document pane ================= */
+/* A long chart is pages joined by form feeds. Turn each into a visible marker that evidence and retrieved passages can jump to. */
+function withPages(html) {
+  if (!html.includes("\f")) return html;
+  let n = 1;
+  const marker = k => `<span class="pgbreak" data-pg="${k}">Page ${k}</span>`;
+  return marker(1) + html.replace(/\f/g, () => marker(++n));
+}
 function buildHighlights(note, assessments) {
   const ranges = [];
   assessments.forEach((a, i) => {
     if (!a.evidence_quote || a.grounded === false) return;
     const words = a.evidence_quote.trim().split(/\s+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     if (!words.length) return;
-    const m = new RegExp(words.join("\\s+"), "i").exec(note);
-    if (m) ranges.push({ s: m.index, e: m.index + m[0].length, id: a.criterion_id, n: i + 1, st: a.status });
+    const re = new RegExp(words.join("\\s+"), "i");
+    let base = 0, m = null;
+    if (a.page) {  // a quote can repeat across a long chart: look on the page the engine cited first
+      for (let k = 1; k < a.page && base >= 0; k++) base = note.indexOf("\f", base) + 1 || -1;
+      if (base >= 0) { const end = note.indexOf("\f", base); m = re.exec(note.slice(base, end < 0 ? note.length : end)); }
+    }
+    if (m) ranges.push({ s: base + m.index, e: base + m.index + m[0].length, id: a.criterion_id, n: i + 1, st: a.status });
+    else if ((m = re.exec(note))) ranges.push({ s: m.index, e: m.index + m[0].length, id: a.criterion_id, n: i + 1, st: a.status });
   });
   const cuts = [...new Set([0, note.length, ...ranges.flatMap(r => [r.s, r.e])])].sort((x, y) => x - y);
   let html = "";
@@ -383,7 +415,7 @@ function buildHighlights(note, assessments) {
     const prim = cover.find(r => r.st === "NOT_MET") || cover[0];
     html += `<mark class="${esc(prim.st)}" data-crits="${cover.map(r => esc(r.id)).join(" ")}" tabindex="0" role="button" aria-label="Evidence for ${esc(cover.map(r => r.id).join(", "))}. Jump to criterion.">${sups}${text}</mark>`;
   }
-  return { html, found: new Set(ranges.map(r => r.id)) };
+  return { html: withPages(html), found: new Set(ranges.map(r => r.id)) };
 }
 
 function docHead(title, tags, fields, action) {
@@ -406,7 +438,7 @@ function renderDoc() {
     html = docHead("Manual intake", ["fax"], [["Provider", t.provider], ["Member", t.member_id], ["CPT/HCPCS", t.cpt_code], ["Read by", t.reader]]) +
       docTabs(!!pdf) +
       (S.docTab === "pdf" && pdf ? pdfFrame(pdf) :
-        `<div class="pane-body"><div class="paper">${esc(t.clinical_note || "(no clinical note text was found)")}</div></div>`);
+        `<div class="pane-body"><div class="paper">${withPages(esc(t.clinical_note || "(no clinical note text was found)"))}</div></div>`);
   } else if (r) {
     const req = r.request, t = r.transcript;
     const action = S.source === "custom" && !S.audit ? '<button data-act="edit">Edit note</button>' : "";
@@ -440,7 +472,7 @@ function renderDoc() {
       html = docHead(sm.request_id, ["fax"], [["Policy", policyName(sm.policy_id)]]) + pdfFrame(pdf);
     } else {
       html = docHead(sm.request_id, sm.real_note ? ["real note"] : [], [["Provider", sm.provider], ["Member", sm.member_id], ["Policy", policyName(sm.policy_id)]]) +
-        `<div class="pane-body"><div class="paper">${esc(sm.clinical_note)}</div></div>`;
+        `<div class="pane-body"><div class="paper">${withPages(esc(sm.clinical_note))}</div></div>`;
     }
   }
   pane.innerHTML = html;
@@ -502,7 +534,43 @@ function jumpToEvidence(id) {
   if (S.docTab !== "text") { S.docTab = "text"; renderDoc(); }
   applyActive();
   const ms = marksFor(id);
-  if (ms.length) { scrollTo(ms[0]); ms.forEach(flash); }
+  if (ms.length) { ms[0].scrollIntoView({ behavior: "auto", block: "center" }); ms.forEach(flash); }
+}
+function jumpToPage(n) {
+  if (S.docTab !== "text") { S.docTab = "text"; renderDoc(); }
+  const el = $(`#docPane .pgbreak[data-pg="${n}"]`);
+  if (el) { el.scrollIntoView({ behavior: "auto", block: "start" }); flash(el); }  // instant: a smooth scroll across 150 pages stalls
+}
+function pageChips(a, rag) {
+  const out = [];
+  if (a.page) out.push(`<button class="chipbtn" data-page="${a.page}" title="Show this page in the document">Evidence on p. ${a.page}</button>`);
+  if (a.gold_pages && a.gold_pages.length) out.push(`<span class="hint">gold evidence: p. ${a.gold_pages.join(", ")}</span>`);
+  const info = rag && rag.criteria && rag.criteria[a.criterion_id];
+  if (info) {
+    const pass = info.passages.map(p => `<button class="chipbtn${a.gold_pages && a.gold_pages.includes(p.page) ? " gold" : ""}" data-page="${p.page}" title="${esc(p.id)}, similarity ${p.score}">p. ${p.page}${p.date ? " · " + esc(p.date) : ""}</button>`).join(" ");
+    const pol = info.policy.map(x => `<span class="chipbtn static" title="similarity ${x.score}">&sect;${esc(x.id.replace(/^S/, ""))} ${esc(x.title.replace(/^\S+\s/, ""))}</span>`).join(" ");
+    out.push(`<details class="retrieved"><summary>Searched: ${info.passages.length} passages${info.policy.length ? ", " + info.policy.length + " policy sections" : ""}</summary>
+      <p class="hint">Chart pages retrieved (highlighted = a gold evidence page)</p><div class="chips2">${pass}</div>
+      ${pol ? `<p class="hint">Policy sections retrieved</p><div class="chips2">${pol}</div>` : ""}</details>`);
+  }
+  return out.length ? `<div class="pagerow">${out.join(" ")}</div>` : "";
+}
+function retrievalBox(r) {
+  const pct = r.chart_chars ? Math.round(100 * r.prompt_chars / r.chart_chars) : 0;
+  const sent = r.judge === "claude" ? `Sent ${r.prompt_chars.toLocaleString()} characters to Claude (${pct}% of the ${r.chart_chars.toLocaleString()}-character chart).` : "Offline keyword judge: no model call.";
+  const lexical = /^hashing/.test(r.embedder) ? ' <span class="pill warn">lexical embeddings: matches shared words, not meaning</span>' : "";
+  return `<div class="card rag"><h3>Retrieval</h3><p>${r.chart_pages} pages split into ${r.chart_passages} passages${r.policy_sections ? ", " + r.policy_sections + " policy sections" : ""}. Top ${r.top_k} passages per criterion. ${esc(sent)}</p>
+    <p class="hint">Embedder: <span class="mono">${esc(r.embedder)}</span>${lexical}. Every quoted passage is still checked against the full chart.</p></div>`;
+}
+function traceHtml(t, withResults) {
+  const [lbl, cls] = ST[t.result] || [t.result, ""];
+  if (t.op === "leaf") {
+    const tag = withResults ? `<button class="linkbtn mono" data-goto="${esc(t.id)}">${esc(t.id)}</button>` : `<span class="mono">${esc(t.id)}</span>`;
+    return `<li class="leaf">${tag}${withResults ? " " + pill(lbl, cls) : ""}${t.text ? `<span class="hint"> ${esc(t.text)}</span>` : ""}</li>`;
+  }
+  const rule = { all: `all ${t.of}`, any: "any one", at_least: `at least ${t.need} of ${t.of}` }[t.op];
+  const head = `${t.label ? "<strong>" + esc(t.label) + "</strong> " : ""}<span class="hint">(${rule}${withResults && t.op === "at_least" ? `; ${t.met} met` : ""})</span>`;
+  return `<li class="grp"><details open><summary>${withResults ? pill(lbl, cls) + " " : ""}${head}</summary><ul>${t.children.map(c => traceHtml(c, withResults)).join("")}</ul></details></li>`;
 }
 function jumpToCriterion(id) {
   S.activeCrit = id; applyActive();
@@ -517,6 +585,8 @@ function onMark(m) {
 }
 $("#resultPane").addEventListener("click", e => {
   const j = e.target.closest("[data-jump]"); if (j) return jumpToEvidence(j.dataset.jump);
+  const pg = e.target.closest("[data-page]"); if (pg) return jumpToPage(+pg.dataset.page);
+  const go = e.target.closest("[data-goto]"); if (go) return jumpToCriterion(go.dataset.goto);
   const act = e.target.closest("[data-act]");
   if (act && act.dataset.act === "closesaved") resetResult(true);
 });
@@ -595,10 +665,13 @@ function renderResults() {
       <p class="why">${esc(dec.blurb)}</p>
       <ul>${(det.reasons || []).map(r => `<li>${esc(r)}</li>`).join("")}</ul>
       ${goldBlock(d.gold)}<div class="meta">${meta.map(esc).join(" · ")}</div></div>`;
+  const ragBox = det.retrieval ? retrievalBox(det.retrieval) : "";
+  const traceBox = det.trace ? `<div class="card trace"><h3>Policy logic</h3><p class="hint">Each group shows whether it is satisfied. Click a criterion to jump to its card.</p><ul>${traceHtml(det.trace, true)}</ul></div>` : "";
   const notice = d.transcript && d.transcript.routing_note ? `<div class="notice">${esc(d.transcript.routing_note)}</div>` : "";
   const crit = det.assessments.map((a, i) => {
     const [lbl, cls] = ST[a.status] || [a.status, ""];
     const gold = a.gold == null ? "" : (a.gold_match ? pill("matches gold", "ok") : pill(`gold: ${(ST[a.gold] || [a.gold])[0]}`, "warn"));
+    const kindTag = a.kind === "override" ? "override" : (a.kind === "criterion" ? "criterion" : "required");
     let ev = "";
     if (a.grounded === false) ev = '<div class="warnbox">The quoted evidence was not found in the document, so this was downgraded to Not documented.</div>';
     else if (a.evidence_quote) {
@@ -607,10 +680,10 @@ function renderResults() {
     } else ev = '<p class="noev">No evidence cited, so nothing is highlighted.</p>';
     return `<article class="card crit" tabindex="-1" data-id="${esc(a.criterion_id)}">
       <div class="h"><span class="num ${esc(a.status)}">${i + 1}</span><strong class="mono">${esc(a.criterion_id)}</strong>
-        <span class="tag">${a.kind === "override" ? "override" : "required"}</span>${pill(lbl, cls)}${gold}</div>
-      <p class="txt">${esc(a.text)}</p>${ev}${a.rationale ? `<p class="rationale">${esc(a.rationale)}</p>` : ""}</article>`;
+        <span class="tag">${kindTag}</span>${pill(lbl, cls)}${gold}</div>
+      <p class="txt">${esc(a.text)}</p>${ev}${pageChips(a, det.retrieval)}${a.rationale ? `<p class="rationale">${esc(a.rationale)}</p>` : ""}</article>`;
   }).join("");
-  pane.innerHTML = saved + banner + notice + crit + `<p class="hint" style="padding:0 4px 8px">Policy logic: ${esc(d.policy.logic)}</p>`;
+  pane.innerHTML = saved + banner + notice + traceBox + ragBox + crit + `<p class="hint" style="padding:0 4px 8px">Policy logic: ${esc(d.policy.logic)}</p>`;
   applyActive();
 }
 
@@ -650,8 +723,8 @@ function renderPolicies() {
     <div class="card pol">
       <h3>${esc(p.service)}</h3>
       <p class="hint"><span class="mono">${esc(p.policy_id)}</span> · CPT/HCPCS ${p.cpt_codes.map(esc).join(", ")}</p>
-      <p style="margin-top:8px"><strong>Required</strong></p>
-      <ul>${p.required.map(c => `<li><span class="mono">${esc(c.id)}</span>: ${esc(c.text)}</li>`).join("")}</ul>
+      ${p.tree ? `<p style="margin-top:8px"><strong>Nested logic</strong>${p.n_sections ? ` <span class="hint">· ${p.n_sections} policy sections searched by retrieval</span>` : ""}</p><ul class="tree">${traceHtml(p.tree, false)}</ul>` : `<p style="margin-top:8px"><strong>Required</strong></p>
+      <ul>${p.required.map(c => `<li><span class="mono">${esc(c.id)}</span>: ${esc(c.text)}</li>`).join("")}</ul>`}
       ${p.override_any.length ? `<p><strong>Override (any one approves)</strong></p><ul>${p.override_any.map(c => `<li><span class="mono">${esc(c.id)}</span>: ${esc(c.text)}</li>`).join("")}</ul>` : ""}
       <p class="hint">${esc(p.logic)}</p>
     </div>`).join("");

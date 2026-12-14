@@ -4,3 +4,4 @@ __pycache__/
 .env
 audit/
 .pytest_cache/
+.rag_cache/

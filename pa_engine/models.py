@@ -23,6 +23,15 @@ class Criterion:
     id: str
     text: str
     baseline_patterns: dict = field(default_factory=dict)
+    query: str = ""  # optional retrieval hint: what to search for when the note is too long to read whole
+
+
+@dataclass
+class PolicySection:
+    """One titled section of a long policy document (the unit that policy retrieval returns)."""
+    id: str
+    title: str
+    text: str
 
 
 @dataclass
@@ -33,6 +42,10 @@ class Policy:
     override_any: list[Criterion] = field(default_factory=list)
     logic: str = ""
     cpt_codes: list[str] = field(default_factory=list)
+    # Optional nested logic (AND / OR / at-least-N over criterion ids). When set, it decides the case and
+    # `required` simply lists every criterion. When None, the flat required/override rules apply.
+    tree: dict | None = None
+    sections: list[PolicySection] = field(default_factory=list)  # long-form policy text, for retrieval
 
     @property
     def all_criteria(self) -> list[Criterion]:
@@ -57,6 +70,8 @@ class Assessment:
     evidence_quote: str = ""
     rationale: str = ""
     grounded: bool = True  # False if the quoted evidence was not found in the note
+    page: int | None = None  # page of the source document where the quote was found (long documents)
+    retrieved: list[str] = field(default_factory=list)  # ids of the passages shown to the model for this criterion
 
 
 @dataclass
@@ -68,6 +83,8 @@ class Determination:
     assessments: list[Assessment]
     extractor: str
     model: str | None = None
+    trace: dict | None = None  # evaluated logic tree (nested policies only)
+    retrieval: dict | None = None  # what the retriever did (RAG extractors only)
 
     def to_dict(self) -> dict:
         d = asdict(self)

@@ -34,9 +34,26 @@ def print_determination(det, request, transcript=None) -> None:
 
 
 def make_reader(kind: str):
-    from .intake import ClaudeDocumentReader, TesseractReader
+    """'claude' / 'tesseract' read scans; 'text' reads text-layer PDFs; 'auto' picks per file."""
+    from .intake import AutoReader, ClaudeDocumentReader, TesseractReader, TextPdfReader
 
+    if kind == "text":
+        return TextPdfReader()
+    if kind == "auto":
+        return AutoReader(lambda: ClaudeDocumentReader())
+    if kind == "auto-tesseract":
+        return AutoReader(lambda: TesseractReader())
     return TesseractReader() if kind == "tesseract" else ClaudeDocumentReader()
+
+
+def make_extractor(offline: bool, rag: bool = False, embedder: str | None = None):
+    if not rag:
+        return KeywordExtractor() if offline else ClaudeExtractor()
+    from .rag import RAGExtractor
+    from .retrieval import make_embedder
+
+    return RAGExtractor(judge="keyword" if offline else "claude", embedder=make_embedder(embedder),
+                        cache_dir=Path(".rag_cache"))
 
 
 def main() -> None:
@@ -44,14 +61,20 @@ def main() -> None:
     ap.add_argument("request_ids", nargs="*", help="Request IDs to review, e.g. PA-1001 or MTS-2085")
     ap.add_argument("--all", action="store_true", help="Review every request in data/requests.jsonl")
     ap.add_argument("--scan", nargs="+", type=Path, metavar="PDF", help="Faxed/scanned PDF(s) to read and review")
-    ap.add_argument("--ocr", choices=["claude", "tesseract"], default="claude",
-                    help="How to read scans: Claude vision (default) or offline Tesseract OCR")
+    ap.add_argument("--ocr", choices=["auto", "claude", "tesseract", "text"], default="auto",
+                    help="How to read PDFs: auto (default: text layer if present, else Claude vision), claude, "
+                         "tesseract (offline OCR), or text (text-layer PDFs only)")
+    ap.add_argument("--rag", action="store_true",
+                    help="Long charts/policies: retrieve the relevant passages and sections per criterion instead of "
+                         "sending everything (use with --offline for the offline keyword judge)")
+    ap.add_argument("--embedder", choices=["auto", "st", "hash"], default="auto",
+                    help="Embeddings for --rag: st = semantic sentence-transformers model, hash = offline lexical")
     ap.add_argument("--offline", action="store_true", help="Use the keyword baseline instead of Claude for extraction")
     ap.add_argument("--audit-dir", type=Path, default=Path("audit"), help="Where to write JSON audit records")
     args = ap.parse_args()
 
     policies = load_policies()
-    extractor = KeywordExtractor() if args.offline else ClaudeExtractor()
+    extractor = make_extractor(args.offline, args.rag, args.embedder)
     engine = PriorAuthEngine(policies, extractor, audit_dir=args.audit_dir)
 
     if args.scan:

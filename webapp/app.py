@@ -49,7 +49,8 @@ from pa_engine import ClaudeDocumentReader, ClaudeExtractor, KeywordExtractor, P
 from pa_engine import load_policies, load_public_notes, load_requests  # noqa: E402
 from pa_engine.data import DATA_DIR, cpt_index  # noqa: E402
 from pa_engine.extractors import DEFAULT_MODEL  # noqa: E402
-from pa_engine.intake import ManualIntakeRequired, route  # noqa: E402
+from pa_engine import logic  # noqa: E402
+from pa_engine.intake import AutoReader, ManualIntakeRequired, TextPdfReader, route  # noqa: E402
 from pa_engine.models import PARequest  # noqa: E402
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -143,11 +144,38 @@ def find_scan(request_id: str) -> Path | None:
     return None
 
 
+_embedder = None
+
+
+def rag_ready() -> bool:
+    return find_spec("numpy") is not None
+
+
+def semantic_ready() -> bool:
+    return rag_ready() and find_spec("sentence_transformers") is not None
+
+
+def get_embedder():
+    """One embedder per process: loading a semantic model takes seconds, so do it once."""
+    global _embedder
+    if _embedder is None:
+        from pa_engine.retrieval import make_embedder
+
+        _embedder = make_embedder()  # semantic if installed and loadable, else the offline lexical fallback (warns)
+    return _embedder
+
+
 def make_extractor(kind: str):
     if kind == "keyword":
         return KeywordExtractor()
     if kind == "claude":
         return ClaudeExtractor()  # SystemExit with a helpful hint if the key/SDK is missing
+    if kind in ("rag-keyword", "rag-claude"):
+        if not rag_ready():
+            raise UserError("Retrieval needs numpy: pip install -r requirements-rag.txt")
+        from pa_engine.rag import RAGExtractor
+
+        return RAGExtractor(judge=kind.split("-", 1)[1], embedder=get_embedder(), cache_dir=ROOT / ".rag_cache")
     raise UserError("Unknown extractor.")
 
 
@@ -156,23 +184,33 @@ def make_reader(kind: str):
         return ClaudeDocumentReader()
     if kind == "tesseract":
         return TesseractReader()
+    if kind == "text":
+        return TextPdfReader()
+    if kind == "auto":  # text-layer PDFs are read directly; scans go to Claude vision
+        return AutoReader(lambda: ClaudeDocumentReader())
     raise UserError("Unknown fax reader.")
 
 
 def policy_meta(p) -> dict:
+    texts = {c.id: c.text for c in p.all_criteria}
     return {
         "policy_id": p.policy_id, "service": p.service, "logic": p.logic, "cpt_codes": p.cpt_codes,
         "required": [{"id": c.id, "text": c.text} for c in p.required],
         "override_any": [{"id": c.id, "text": c.text} for c in p.override_any],
+        "tree": logic.evaluate(p.tree, {}, texts) if p.tree else None,  # the rule structure, nothing evaluated yet
+        "n_sections": len(p.sections),
     }
 
 
 def build_view(det: dict, req: dict, policy, gold: dict | None, transcript: dict | None = None,
                elapsed_ms: int | None = None, reviewed_at: str | None = None) -> dict:
     """Shape one review for the UI: determination + criterion text + gold comparison + intake info."""
-    meta = {c.id: (c.text, "required") for c in policy.required} | {c.id: (c.text, "override") for c in policy.override_any}
+    kind = "criterion" if policy.tree else "required"
+    meta = {c.id: (c.text, kind) for c in policy.required} | {c.id: (c.text, "override") for c in policy.override_any}
     gold_crit = (gold or {}).get("criteria", {})
+    gold_pages = {k: sorted({e["page"] for e in v}) for k, v in (gold or {}).get("evidence", {}).items()}
     for a in det["assessments"]:
+        a["gold_pages"] = gold_pages.get(a["criterion_id"], [])
         a["text"], a["kind"] = meta.get(a["criterion_id"], ("", "required"))
         g = gold_crit.get(a["criterion_id"])
         a["gold"], a["gold_match"] = g, (None if g is None else g == a["status"])
@@ -200,7 +238,7 @@ def index():
 @api
 def status():
     return jsonify(claude=claude_ready(), tesseract=tesseract_ready(), model=DEFAULT_MODEL,
-                   audit_dir=str(AUDIT_DIR))
+                   rag=rag_ready(), semantic=semantic_ready(), audit_dir=str(AUDIT_DIR))
 
 
 @app.get("/api/policies")
@@ -285,7 +323,7 @@ def review_scan():
         else:
             raise UserError("Choose a fax PDF to read.")
 
-        reader = make_reader(form.get("ocr", "claude"))
+        reader = make_reader(form.get("ocr", "auto"))
         extractor = make_extractor(form.get("extractor", "keyword"))
         t0 = time.perf_counter()
         transcript = reader.transcribe(path)

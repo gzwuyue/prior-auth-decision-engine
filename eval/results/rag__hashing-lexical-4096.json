@@ -1,0 +1,114 @@
+[
+  {
+    "extractor": "keyword-baseline",
+    "decision": "PEND_CLINICAL_REVIEW",
+    "gold_decision": "APPROVE",
+    "criterion_correct": 8,
+    "criterion_total": 19,
+    "wrong": [
+      "SEV_BSA",
+      "SEV_PASI",
+      "SEV_SPECIAL_SITE",
+      "SEV_DLQI",
+      "CSA_FAIL",
+      "CONTINUATION",
+      "TB_SCREEN",
+      "NO_ACTIVE_INFECTION",
+      "NO_CONCURRENT_BIOLOGIC",
+      "NO_ACTIVE_MALIGNANCY",
+      "DOSE_WITHIN_LABEL"
+    ],
+    "unsafe_approval": false,
+    "ungrounded": 0,
+    "label": "keyword (whole chart)",
+    "request_id": "PA-5001",
+    "prompt_chars": null
+  },
+  {
+    "extractor": "rag-keyword",
+    "decision": "PEND_CLINICAL_REVIEW",
+    "gold_decision": "APPROVE",
+    "criterion_correct": 13,
+    "criterion_total": 19,
+    "wrong": [
+      "SEV_SPECIAL_SITE",
+      "CSA_FAIL",
+      "CONTINUATION",
+      "NO_ACTIVE_INFECTION",
+      "NO_CONCURRENT_BIOLOGIC",
+      "NO_ACTIVE_MALIGNANCY"
+    ],
+    "unsafe_approval": false,
+    "ungrounded": 0,
+    "label": "rag + keyword judge",
+    "request_id": "PA-5001",
+    "retrieval": {
+      "hit": 13,
+      "total": 18,
+      "misses": {
+        "DX_CONFIRMED": {
+          "gold_pages": [
+            9,
+            138
+          ],
+          "retrieved_pages": [
+            121,
+            133,
+            141,
+            143,
+            145
+          ]
+        },
+        "CSA_FAIL": {
+          "gold_pages": [
+            127
+          ],
+          "retrieved_pages": [
+            15,
+            36,
+            83,
+            100,
+            132
+          ]
+        },
+        "SEV_PASI": {
+          "gold_pages": [
+            138
+          ],
+          "retrieved_pages": [
+            4,
+            120,
+            143,
+            144,
+            152
+          ]
+        },
+        "SEV_DLQI": {
+          "gold_pages": [
+            138
+          ],
+          "retrieved_pages": [
+            2,
+            3,
+            4,
+            56,
+            151
+          ]
+        },
+        "DERM_PRESCRIBER": {
+          "gold_pages": [
+            151
+          ],
+          "retrieved_pages": [
+            4,
+            112,
+            146,
+            150,
+            152
+          ]
+        }
+      }
+    },
+    "prompt_chars": 0
+  }
+]

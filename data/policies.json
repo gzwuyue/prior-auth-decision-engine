@@ -4,23 +4,40 @@
     {
       "policy_id": "MRI-LSPINE-01",
       "service": "MRI lumbar spine without contrast",
-      "cpt_codes": ["72148"],
+      "cpt_codes": [
+        "72148"
+      ],
       "logic": "Approve if any override criterion is met, or if all required criteria are met.",
       "required": [
         {
           "id": "LBP_DURATION",
           "text": "Low back pain has persisted for at least 6 weeks.",
           "baseline_patterns": {
-            "met": ["(\\d+|six|seven|eight|nine|ten|twelve)\\s+(weeks|months)", "since (january|february|march|april|may|june|july|august|september|october|november|december)"],
-            "not_met": ["(\\d|one|two|three|four|five)\\s+(days|weeks?) ago", "started (yesterday|last week)"]
+            "met": [
+              "(\\d+|six|seven|eight|nine|ten|twelve)\\s+(weeks|months)",
+              "since (january|february|march|april|may|june|july|august|september|october|november|december)"
+            ],
+            "not_met": [
+              "(\\d|one|two|three|four|five)\\s+(days|weeks?) ago",
+              "started (yesterday|last week)"
+            ]
           }
         },
         {
           "id": "CONSERVATIVE_TX",
           "text": "At least 6 weeks of conservative therapy (physical therapy, NSAIDs, or activity modification) has been tried without adequate relief.",
           "baseline_patterns": {
-            "met": ["physical therapy", "\\bPT\\b", "nsaid", "ibuprofen", "naproxen"],
-            "not_met": ["no (prior )?(physical therapy|PT|treatment)", "has not tried"]
+            "met": [
+              "physical therapy",
+              "\\bPT\\b",
+              "nsaid",
+              "ibuprofen",
+              "naproxen"
+            ],
+            "not_met": [
+              "no (prior )?(physical therapy|PT|treatment)",
+              "has not tried"
+            ]
           }
         }
       ],
@@ -29,8 +46,19 @@
           "id": "RED_FLAGS",
           "text": "Red-flag findings are present: saddle anesthesia, new bowel or bladder dysfunction, progressive neurological deficit, history of cancer with new back pain, or fever with suspected infection.",
           "baseline_patterns": {
-            "met": ["saddle anesthesia", "incontinence", "urinary retention", "foot drop", "progressive (weakness|numbness)", "history of .*cancer", "fever"],
-            "not_met": ["no red flags", "denies (bowel|bladder)"]
+            "met": [
+              "saddle anesthesia",
+              "incontinence",
+              "urinary retention",
+              "foot drop",
+              "progressive (weakness|numbness)",
+              "history of .*cancer",
+              "fever"
+            ],
+            "not_met": [
+              "no red flags",
+              "denies (bowel|bladder)"
+            ]
           }
         }
       ]
@@ -38,31 +66,50 @@
     {
       "policy_id": "GLP1-WM-01",
       "service": "GLP-1 receptor agonist for chronic weight management",
-      "cpt_codes": ["J3490"],
+      "cpt_codes": [
+        "J3490"
+      ],
       "logic": "Approve only if all required criteria are met.",
       "required": [
         {
           "id": "BMI_THRESHOLD",
           "text": "BMI is 30 or higher, or 27 or higher with at least one weight-related comorbidity (e.g., hypertension, type 2 diabetes, dyslipidemia, obstructive sleep apnea).",
           "baseline_patterns": {
-            "met": ["bmi (of |is |=|: )?(3\\d|4\\d|5\\d)", "bmi (of |is |=|: )?(2[7-9]).*(hypertension|diabetes|dyslipidemia|sleep apnea)"],
-            "not_met": ["bmi (of |is |=|: )?(1\\d|2[0-6])"]
+            "met": [
+              "bmi (of |is |=|: )?(3\\d|4\\d|5\\d)",
+              "bmi (of |is |=|: )?(2[7-9]).*(hypertension|diabetes|dyslipidemia|sleep apnea)"
+            ],
+            "not_met": [
+              "bmi (of |is |=|: )?(1\\d|2[0-6])"
+            ]
           }
         },
         {
           "id": "LIFESTYLE_PROGRAM",
           "text": "The member has participated in a structured diet and exercise program for at least 3 months.",
           "baseline_patterns": {
-            "met": ["(weight management|lifestyle|nutrition|diet and exercise) program", "dietitian"],
-            "not_met": ["no (structured )?(diet|lifestyle|weight) program", "declined (the )?(program|dietitian)"]
+            "met": [
+              "(weight management|lifestyle|nutrition|diet and exercise) program",
+              "dietitian"
+            ],
+            "not_met": [
+              "no (structured )?(diet|lifestyle|weight) program",
+              "declined (the )?(program|dietitian)"
+            ]
           }
         },
         {
           "id": "NO_MTC_MEN2",
           "text": "No personal or family history of medullary thyroid carcinoma (MTC) or Multiple Endocrine Neoplasia type 2 (MEN2).",
           "baseline_patterns": {
-            "met": ["no (personal or family )?history of (medullary thyroid|mtc|men2|men 2)", "denies .*(thyroid cancer|mtc|men2)"],
-            "not_met": ["(mother|father|sister|brother|family history).*(medullary thyroid|mtc|men2|men 2)", "history of medullary thyroid"]
+            "met": [
+              "no (personal or family )?history of (medullary thyroid|mtc|men2|men 2)",
+              "denies .*(thyroid cancer|mtc|men2)"
+            ],
+            "not_met": [
+              "(mother|father|sister|brother|family history).*(medullary thyroid|mtc|men2|men 2)",
+              "history of medullary thyroid"
+            ]
           }
         }
       ]
@@ -70,42 +117,368 @@
     {
       "policy_id": "TKA-01",
       "service": "Total knee arthroplasty",
-      "cpt_codes": ["27447"],
+      "cpt_codes": [
+        "27447"
+      ],
       "logic": "Approve only if all required criteria are met.",
       "required": [
         {
           "id": "RADIOGRAPHIC_OA",
           "text": "Imaging shows advanced osteoarthritis of the affected knee (Kellgren-Lawrence grade 3 or 4, or bone-on-bone).",
           "baseline_patterns": {
-            "met": ["kellgren[- ]lawrence (grade )?(3|4|iii|iv)", "\\bkl (grade )?(3|4)", "bone[- ]on[- ]bone"],
-            "not_met": ["kellgren[- ]lawrence (grade )?(1|2|i|ii)\\b", "\\bkl (grade )?(1|2)\\b", "mild (degenerative|arthritic) changes"]
+            "met": [
+              "kellgren[- ]lawrence (grade )?(3|4|iii|iv)",
+              "\\bkl (grade )?(3|4)",
+              "bone[- ]on[- ]bone"
+            ],
+            "not_met": [
+              "kellgren[- ]lawrence (grade )?(1|2|i|ii)\\b",
+              "\\bkl (grade )?(1|2)\\b",
+              "mild (degenerative|arthritic) changes"
+            ]
           }
         },
         {
           "id": "FAILED_CONSERVATIVE",
           "text": "At least 3 months of conservative management (physical therapy, injections, NSAIDs, bracing, or weight loss) has failed.",
           "baseline_patterns": {
-            "met": ["physical therapy", "injection", "nsaid", "brace"],
-            "not_met": ["no (prior )?(conservative|physical therapy|injections)"]
+            "met": [
+              "physical therapy",
+              "injection",
+              "nsaid",
+              "brace"
+            ],
+            "not_met": [
+              "no (prior )?(conservative|physical therapy|injections)"
+            ]
           }
         },
         {
           "id": "FUNCTIONAL_LIMITATION",
           "text": "Knee pain causes significant functional limitation in activities of daily living.",
           "baseline_patterns": {
-            "met": ["unable to", "difficulty (walking|climbing|with stairs)", "limited to", "uses a cane", "walker"],
-            "not_met": ["no functional limitation", "fully active"]
+            "met": [
+              "unable to",
+              "difficulty (walking|climbing|with stairs)",
+              "limited to",
+              "uses a cane",
+              "walker"
+            ],
+            "not_met": [
+              "no functional limitation",
+              "fully active"
+            ]
           }
         },
         {
           "id": "BMI_UNDER_40",
           "text": "BMI is below 40.",
           "baseline_patterns": {
-            "met": ["bmi (of |is |=|: )?([1-3]\\d)\\b"],
-            "not_met": ["bmi (of |is |=|: )?([4-6]\\d)\\b"]
+            "met": [
+              "bmi (of |is |=|: )?([1-3]\\d)\\b"
+            ],
+            "not_met": [
+              "bmi (of |is |=|: )?([4-6]\\d)\\b"
+            ]
           }
         }
       ]
+    },
+    {
+      "policy_id": "BIO-PSO-01",
+      "service": "IL-23 inhibitor biologic for moderate-to-severe plaque psoriasis",
+      "cpt_codes": [
+        "J3590"
+      ],
+      "logic": "Nested: dose within label AND no concurrent biologic AND (continuation OR (diagnosis AND severity AND at least 2 of 5 conventional therapies AND safety screening AND no malignancy AND eligible prescriber)).",
+      "policy_text": "policy_texts/BIO-PSO-01.md",
+      "criteria": [
+        {
+          "id": "DX_CONFIRMED",
+          "text": "Chronic plaque psoriasis diagnosed or confirmed by a dermatologist.",
+          "query": "dermatologist diagnosis chronic plaque psoriasis confirmed biopsy",
+          "baseline_patterns": {
+            "met": [
+              "plaque psoriasis"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "SEV_BSA",
+          "text": "Most recent recorded body surface area (BSA) involvement is 10 percent or more.",
+          "query": "body surface area BSA percent involvement psoriasis exam",
+          "baseline_patterns": {
+            "met": [
+              "BSA\\D{0,12}(1\\d|[2-9]\\d)\\s*%"
+            ],
+            "not_met": [
+              "BSA\\D{0,12}\\b[0-9]\\s*%"
+            ]
+          }
+        },
+        {
+          "id": "SEV_PASI",
+          "text": "Most recent recorded PASI score is 12 or more.",
+          "query": "PASI score psoriasis area and severity index",
+          "baseline_patterns": {
+            "met": [
+              "PASI\\D{0,12}(1[2-9]|[2-9]\\d)(\\.\\d)?"
+            ],
+            "not_met": [
+              "PASI\\D{0,12}\\b([0-9]|1[01])(\\.\\d)?\\b"
+            ]
+          }
+        },
+        {
+          "id": "SEV_SPECIAL_SITE",
+          "text": "A special site (face, palms/soles, genitals, significant scalp, or nails) is involved on examination.",
+          "query": "scalp nail palms soles genital face involvement psoriasis examination",
+          "baseline_patterns": {
+            "met": [
+              "nail (pitting|involvement)|scalp (involvement|plaques)|palmoplantar"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "SEV_DLQI",
+          "text": "Most recent Dermatology Life Quality Index (DLQI) is 11 or more.",
+          "query": "DLQI dermatology life quality index score",
+          "baseline_patterns": {
+            "met": [
+              "DLQI\\D{0,12}(1[1-9]|[2-3]\\d)\\b"
+            ],
+            "not_met": [
+              "DLQI\\D{0,12}\\b([0-9]|10)\\b"
+            ]
+          }
+        },
+        {
+          "id": "TOPICAL_FAIL",
+          "text": "High or super-high potency topical corticosteroid used for at least 12 weeks with inadequate response or relapse.",
+          "query": "clobetasol betamethasone topical corticosteroid twelve weeks inadequate response",
+          "baseline_patterns": {
+            "met": [
+              "clobetasol|betamethasone dipropionate|calcipotriene"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "PHOTO_FAIL",
+          "text": "Narrowband UVB or PUVA for at least 24 sessions or 12 weeks with inadequate response or relapse (or phototherapy contraindicated or unavailable).",
+          "query": "narrowband UVB phototherapy sessions response relapse",
+          "baseline_patterns": {
+            "met": [
+              "narrowband UVB|NB-UVB|phototherapy"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "MTX_FAIL",
+          "text": "Methotrexate at 15 mg/week or more for at least 12 weeks without adequate response, or stopped for intolerance or contraindication.",
+          "query": "methotrexate weekly dose weeks discontinued liver enzymes ALT intolerance",
+          "baseline_patterns": {
+            "met": [
+              "methotrexate"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "CSA_FAIL",
+          "text": "Cyclosporine at 2.5 mg/kg/day or more for at least 12 weeks with inadequate response, or stopped for intolerance, or contraindicated.",
+          "query": "cyclosporine trial contraindication hypertension renal function",
+          "baseline_patterns": {
+            "met": [
+              "cyclosporine"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "ACITRETIN_FAIL",
+          "text": "Acitretin at 25 mg/day or more for at least 12 weeks with inadequate response, or stopped for intolerance, or contraindicated.",
+          "query": "acitretin retinoid trial triglycerides",
+          "baseline_patterns": {
+            "met": [
+              "acitretin"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "CONTINUATION",
+          "text": "Member is currently receiving the requested drug and has a documented positive response (75 percent improvement or clear/almost clear).",
+          "query": "currently receiving requested IL-23 inhibitor response 75 percent improvement continuation",
+          "baseline_patterns": {
+            "met": [
+              "continu(e|ation) (of )?(therapy|treatment)"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "TB_SCREEN",
+          "text": "Tuberculosis screening (IGRA or skin test) is negative and dated within the previous 12 months.",
+          "query": "QuantiFERON tuberculosis IGRA TB screening result date negative",
+          "baseline_patterns": {
+            "met": [
+              "quantiferon[^.]{0,40}negative|TB (screen|test)[^.]{0,30}negative"
+            ],
+            "not_met": [
+              "quantiferon[^.]{0,40}(positive|indeterminate)"
+            ]
+          }
+        },
+        {
+          "id": "HBV_SCREEN",
+          "text": "Hepatitis B screening (surface antigen and core antibody) is documented with no active infection.",
+          "query": "hepatitis B surface antigen core antibody screening result",
+          "baseline_patterns": {
+            "met": [
+              "HBsAg[^.]{0,30}(negative|non-?reactive)"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "NO_ACTIVE_INFECTION",
+          "text": "No active serious infection at the time of the request.",
+          "query": "active infection antibiotics fever current illness",
+          "baseline_patterns": {
+            "met": [
+              "no (active )?infection"
+            ],
+            "not_met": [
+              "(cellulitis|pneumonia|bronchitis|urinary tract infection)"
+            ]
+          }
+        },
+        {
+          "id": "NO_CONCURRENT_BIOLOGIC",
+          "text": "Member is not receiving another biologic or JAK inhibitor at the same time as the requested drug.",
+          "query": "current biologic adalimumab ustekinumab JAK inhibitor concurrent medication",
+          "baseline_patterns": {
+            "met": [
+              "no (current|concurrent) biologic"
+            ],
+            "not_met": [
+              "adalimumab|ustekinumab|secukinumab|etanercept"
+            ]
+          }
+        },
+        {
+          "id": "NO_ACTIVE_MALIGNANCY",
+          "text": "No active malignancy and none treated within five years (other than non-melanoma skin cancer).",
+          "query": "cancer malignancy history melanoma carcinoma oncology",
+          "baseline_patterns": {
+            "met": [
+              "no (history of )?(malignancy|cancer)"
+            ],
+            "not_met": [
+              "carcinoma|melanoma|lymphoma"
+            ]
+          }
+        },
+        {
+          "id": "DERM_PRESCRIBER",
+          "text": "Prescribed by a dermatologist.",
+          "query": "prescriber dermatologist signed order requested drug",
+          "baseline_patterns": {
+            "met": [
+              "dermatolog(y|ist)"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "DERM_CONSULT",
+          "text": "Prescribed in consultation with a dermatologist, evidenced by a dated dermatology note or e-consult in the previous 12 months.",
+          "query": "dermatology consultation e-consult note recommendation",
+          "baseline_patterns": {
+            "met": [
+              "e-?consult|dermatology consult"
+            ],
+            "not_met": []
+          }
+        },
+        {
+          "id": "DOSE_WITHIN_LABEL",
+          "text": "The requested regimen is within the labeled dosing: 150 mg at weeks 0 and 4, then every 12 weeks.",
+          "query": "requested dose 150 mg week 0 week 4 every 12 weeks signed order quantity",
+          "baseline_patterns": {
+            "met": [
+              "150\\s*mg[^.]{0,60}(every|q)\\s*12\\s*(weeks|w)"
+            ],
+            "not_met": [
+              "(300|450)\\s*mg"
+            ]
+          }
+        }
+      ],
+      "tree": {
+        "label": "BIO-PSO-01 authorization",
+        "all": [
+          "DOSE_WITHIN_LABEL",
+          "NO_CONCURRENT_BIOLOGIC",
+          {
+            "label": "Pathway",
+            "any": [
+              "CONTINUATION",
+              {
+                "label": "Initial pathway",
+                "all": [
+                  "DX_CONFIRMED",
+                  {
+                    "label": "Severity",
+                    "any": [
+                      "SEV_BSA",
+                      "SEV_PASI",
+                      {
+                        "label": "Special site with quality-of-life impact",
+                        "all": [
+                          "SEV_SPECIAL_SITE",
+                          "SEV_DLQI"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Conventional therapy",
+                    "at_least": 2,
+                    "of": [
+                      "TOPICAL_FAIL",
+                      "PHOTO_FAIL",
+                      "MTX_FAIL",
+                      "CSA_FAIL",
+                      "ACITRETIN_FAIL"
+                    ]
+                  },
+                  {
+                    "label": "Safety screening",
+                    "all": [
+                      "TB_SCREEN",
+                      "HBV_SCREEN",
+                      "NO_ACTIVE_INFECTION"
+                    ]
+                  },
+                  "NO_ACTIVE_MALIGNANCY",
+                  {
+                    "label": "Prescriber",
+                    "any": [
+                      "DERM_PRESCRIBER",
+                      "DERM_CONSULT"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
